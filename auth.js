@@ -33,5 +33,20 @@ router.post('/login', async (req, res) => {
   const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
   res.json({ token });
 });
-
+router.get('/me', async (req, res) => {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) return res.status(401).json({ error: 'No token' });
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    const { rows } = await pool.query(
+      'SELECT id, name, email, created_at FROM users WHERE id=$1',
+      [payload.id]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'User not found' });
+    res.json(rows[0]);
+  } catch (e) {
+    res.status(401).json({ error: 'Invalid token' });
+  }
+});
 module.exports = router;

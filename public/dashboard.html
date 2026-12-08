@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><title>Dashboard</title></head>
+<body>
+  <h2>Dashboard</h2>
+  <p id="info">Loading...</p>
+  <button onclick="logout()">Logout</button>
+  <script>
+    async function load() {
+      const token = localStorage.getItem('token');
+      if (!token) { location.href = '/'; return; }
+      const r = await fetch('/api/me', {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      if (!r.ok) { localStorage.removeItem('token'); location.href = '/'; return; }
+      const u = await r.json();
+      document.getElementById('info').innerText = 'Welcome ' + u.name + ' (' + u.email + ')';
+    }
+    function logout() {
+      localStorage.removeItem('token');
+      location.href = '/';
+    }
+    load();
+  </script>
+</body>
+</html>
