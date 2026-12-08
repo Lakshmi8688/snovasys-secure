@@ -5,21 +5,114 @@
   <h2>Dashboard</h2>
   <p id="info">Loading...</p>
   <button onclick="logout()">Logout</button>
+
+  <h3>Kotta file</h3>
+  <input id="fname" placeholder="File name">
+  <input id="fcontent" placeholder="Content">
+  <button onclick="createFile()">Create</button>
+
+  <h3>Na files</h3>
+  <ul id="files"></ul>
+
+  <h3>Share cheyyi (owner matrame)</h3>
+  <select id="shareFile"></select>
+  <input id="shareEmail" placeholder="User email">
+  <select id="sharePerm">
+    <option value="view">view</option>
+    <option value="download">download</option>
+  </select>
+  <button onclick="shareFile()">Share</button>
+
+  <h3>File id tho view / download</h3>
+  <input id="accessId" placeholder="File id" size="8">
+  <button onclick="viewFile()">View</button>
+  <button onclick="downloadFile()">Download</button>
+
+  <h3>Result</h3>
+  <pre id="out"></pre>
+
   <script>
+    const token = localStorage.getItem('token');
+    const out = document.getElementById('out');
+
+    function authHeaders(extra) {
+      return Object.assign({ Authorization: 'Bearer ' + token }, extra || {});
+    }
+
     async function load() {
-      const token = localStorage.getItem('token');
       if (!token) { location.href = '/'; return; }
-      const r = await fetch('/api/me', {
-        headers: { Authorization: 'Bearer ' + token }
-      });
+      const r = await fetch('/api/me', { headers: authHeaders() });
       if (!r.ok) { localStorage.removeItem('token'); location.href = '/'; return; }
       const u = await r.json();
       document.getElementById('info').innerText = 'Welcome ' + u.name + ' (' + u.email + ')';
+      loadFiles();
     }
+
+    async function loadFiles() {
+      const r = await fetch('/api/files', { headers: authHeaders() });
+      const files = await r.json();
+      const ul = document.getElementById('files');
+      const sel = document.getElementById('shareFile');
+      ul.innerHTML = '';
+      sel.innerHTML = '';
+      files.forEach(f => {
+        const li = document.createElement('li');
+        li.textContent = 'ID ' + f.id + ': ' + f.name;
+        ul.appendChild(li);
+        const o = document.createElement('option');
+        o.value = f.id;
+        o.textContent = f.id + ' - ' + f.name;
+        sel.appendChild(o);
+      });
+    }
+
+    async function createFile() {
+      const name = document.getElementById('fname').value;
+      const content = document.getElementById('fcontent').value;
+      const r = await fetch('/api/files', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ name, content })
+      });
+      out.textContent = r.status + ' ' + JSON.stringify(await r.json());
+      loadFiles();
+    }
+
+    async function shareFile() {
+      const id = document.getElementById('shareFile').value;
+      const email = document.getElementById('shareEmail').value;
+      const permission = document.getElementById('sharePerm').value;
+      const r = await fetch('/api/files/' + id + '/share', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ email, permission })
+      });
+      out.textContent = r.status + ' ' + JSON.stringify(await r.json());
+    }
+
+    async function viewFile() {
+      const id = document.getElementById('accessId').value;
+      const r = await fetch('/api/files/' + id + '/view', { headers: authHeaders() });
+      out.textContent = r.status + ' ' + JSON.stringify(await r.json());
+    }
+
+    async function downloadFile() {
+      const id = document.getElementById('accessId').value;
+      const r = await fetch('/api/files/' + id + '/download', { headers: authHeaders() });
+      if (!r.ok) { out.textContent = r.status + ' ' + JSON.stringify(await r.json()); return; }
+      const blob = await r.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'file-' + id + '.txt';
+      a.click();
+      out.textContent = '200 Downloaded';
+    }
+
     function logout() {
       localStorage.removeItem('token');
       location.href = '/';
     }
+
     load();
   </script>
 </body>
