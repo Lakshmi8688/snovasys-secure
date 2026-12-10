@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('./db');
+const { logAudit } = require('./audit');
 
 const router = express.Router();
 
@@ -28,11 +29,14 @@ router.post('/login', async (req, res) => {
   const { rows } = await pool.query('SELECT * FROM users WHERE email=$1', [(email || '').toLowerCase()]);
   const user = rows[0];
   if (!user || !(await bcrypt.compare(password || '', user.password_hash))) {
+    await logAudit(user ? user.id : null, 'login_failed', null, email || null);
     return res.status(401).json({ error: 'Wrong email or password' });
   }
   const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+  await logAudit(user.id, 'login', null, null);
   res.json({ token });
 });
+
 router.get('/me', async (req, res) => {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
